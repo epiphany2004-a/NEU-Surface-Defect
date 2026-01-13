@@ -133,7 +133,8 @@ uvicorn api:app --host 0.0.0.0 --port 8000 --reload
 
 服务启动后，访问 http://localhost:8000/docs 查看API文档。
 前端展示
-<img width="1888" height="1011" alt="image" src="https://github.com/user-attachments/assets/76b7565e-41b3-4654-97e3-0c86c261f8b4" />
+<img width="1340" height="980" alt="image" src="https://github.com/user-attachments/assets/022cc4f0-0aee-42d7-b13c-41416612a11a" />
+
 
 ### 6. API使用示例
 
