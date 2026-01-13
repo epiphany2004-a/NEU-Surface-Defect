@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>工业金属表面缺陷识别系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .upload-area:hover {
+            background: #f0f4ff;
+            border-color: #764ba2;
+        }
+        
+        .upload-area.dragover {
+            background: #e8f0fe;
+            border-color: #4285f4;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        .upload-btn {
+            background: #667eea;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+        
+        .upload-btn:hover {
+            background: #764ba2;
+        }
+        
+        .preview-area {
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .preview-image {
+            max-width: 100%;
+            max-height: 400px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .result-area {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .result-area.show {
+            display: block;
+        }
+        
+        .result-item {
+            margin: 10px 0;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .defect-type {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .confidence {
+            font-size: 18px;
+            color: #666;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 20px;
+            display: none;
+        }
+        
+        .loading.show {
+            display: block;
+        }
+        
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .error.show {
+            display: block;
+        }
+        
+        .probabilities {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #ddd;
+        }
+        
+        .prob-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .prob-item:last-child {
+            border-bottom: none;
+        }
+        
+        .prob-bar {
+            height: 20px;
+            background: #667eea;
+            border-radius: 10px;
+            margin-top: 5px;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 工业金属表面缺陷识别系统</h1>
+        <p class="subtitle">基于深度学习的实时缺陷检测</p>
+        
+        <div class="upload-area" id="uploadArea">
+            <p style="font-size: 18px; margin-bottom: 15px;">📁 点击或拖拽图片到此处上传</p>
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                选择图片
+            </button>
+            <input type="file" id="fileInput" accept="image/*">
+        </div>
+        
+        <div class="preview-area" id="previewArea" style="display: none;">
+            <img id="previewImage" class="preview-image" alt="预览图片">
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p style="margin-top: 15px;">正在分析中...</p>
+        </div>
+        
+        <div class="error" id="error"></div>
+        
+        <div class="result-area" id="resultArea">
+            <div class="result-item">
+                <div class="defect-type" id="defectType"></div>
+                <div class="confidence" id="confidence"></div>
+                <div class="probabilities" id="probabilities"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_URL = 'http://localhost:8000';
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewArea = document.getElementById('previewArea');
+        const previewImage = document.getElementById('previewImage');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        const resultArea = document.getElementById('resultArea');
+        
+        // 文件选择
+        fileInput.addEventListener('change', handleFileSelect);
+        
+        // 拖拽上传
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+        
+        function handleFile(file) {
+            // 验证文件类型
+            if (!file.type.startsWith('image/')) {
+                showError('请选择图片文件！');
+                return;
+            }
+            
+            // 显示预览
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                previewImage.src = e.target.result;
+                previewArea.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+            
+            // 上传并预测
+            uploadAndPredict(file);
+        }
+        
+        async function uploadAndPredict(file) {
+            // 隐藏错误和结果
+            error.classList.remove('show');
+            resultArea.classList.remove('show');
+            
+            // 显示加载
+            loading.classList.add('show');
+            
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('item_id', `item_${Date.now()}`);
+                
+                const response = await fetch(`${API_URL}/predict`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || '请求失败');
+                }
+                
+                const data = await response.json();
+                showResult(data);
+                
+            } catch (err) {
+                showError(`错误: ${err.message}`);
+                console.error('预测失败:', err);
+            } finally {
+                loading.classList.remove('show');
+            }
+        }
+        
+        function showResult(data) {
+            // 显示缺陷类型和置信度
+            document.getElementById('defectType').textContent = 
+                `缺陷类型: ${getDefectName(data.defect_type)}`;
+            document.getElementById('confidence').textContent = 
+                `置信度: ${(data.confidence * 100).toFixed(2)}%`;
+            
+            // 显示所有类别的概率
+            const probabilitiesDiv = document.getElementById('probabilities');
+            probabilitiesDiv.innerHTML = '<strong>所有类别概率:</strong>';
+            
+            if (data.all_probabilities) {
+                const sortedProbs = Object.entries(data.all_probabilities)
+                    .sort((a, b) => b[1] - a[1]);
+                
+                sortedProbs.forEach(([name, prob]) => {
+                    const probItem = document.createElement('div');
+                    probItem.className = 'prob-item';
+                    probItem.innerHTML = `
+                        <span>${getDefectName(name)}</span>
+                        <span>${(prob * 100).toFixed(2)}%</span>
+                    `;
+                    const probBar = document.createElement('div');
+                    probBar.className = 'prob-bar';
+                    probBar.style.width = `${prob * 100}%`;
+                    probItem.appendChild(probBar);
+                    probabilitiesDiv.appendChild(probItem);
+                });
+            }
+            
+            resultArea.classList.add('show');
+        }
+        
+        function getDefectName(name) {
+            const names = {
+                'crazing': '龟裂',
+                'inclusion': '夹杂',
+                'patches': '斑块',
+                'pitted_surface': '麻面',
+                'rolled-in_scale': '氧化铁皮压入',
+                'scratches': '划痕'
+            };
+            return names[name] || name;
+        }
+        
+        function showError(message) {
+            error.textContent = message;
+            error.classList.add('show');
+        }
+    </script>
+</body>
+</html>
